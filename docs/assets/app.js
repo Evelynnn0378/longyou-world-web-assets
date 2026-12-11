@@ -298,10 +298,11 @@
   $("walk-stop").onchange=event=>{
     const key=event.target.value;
     if(key==="" || switching)return;
-    const [name,point,yaw]=destinations[activeSlug][Number(key)];
+    const [,point,yaw]=destinations[activeSlug][Number(key)];
     if(findSupport(world(),point,point[2])===null)return;
     changeMode("walk");placeWalker(world(),{foot:[...point],yaw,pitch:0});
-    setFov(fovPreference);insideStation=Boolean(currentStation());event.target.value="";touch();
+    setFov(fovPreference);insideStation=Boolean(currentStation());event.target.value="";
+    canvas.focus({preventScroll:true});touch();
   };
   function changeMode(next,reset=false) {
     if (!data || !world()) return;
