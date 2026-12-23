@@ -69,12 +69,22 @@
     } catch {}
   };
   const touch = () => { dirty=true; };
-  const imageUrl = (view,thumb=false) => (thumb?"preview/":"gallery/")+encodeURIComponent(view.id)+".webp"+(/^(H|PX)/.test(view.id)?"?v=7":(/^U/.test(view.id)?"?v=5":""));
+  const imageUrl = (view,thumb=false) => (thumb?"preview/":"gallery/")+encodeURIComponent(view.id)+".webp"+(/^(H|PX)/.test(view.id)?"?v=9":(/^U/.test(view.id)?"?v=5":""));
   const world = () => data?.[activeSlug];
   const cityRoom = () => data?.park?.cityRoom;
   const placeRoom = () => activePlace==="city" ? cityRoom() : null;
   const placePose = room => ({foot:[...room.arrival],yaw:room.yaw,pitch:room.pitch});
-  const travelPad = () => world()?.station || world()?.cityRoom?.station;
+  function travelPad() {
+    const scene=world();
+    const main=scene?.station || scene?.cityRoom?.station;
+    if (mode!=="walk" || !scene?.receptionPads?.length || Math.abs(walker.foot[2]-scene.receptionPads[0].center[2])>1.45) return main;
+    let best=main,min=Infinity;
+    for(const pad of scene.receptionPads) {
+      const delta=Math.hypot(...diff(walker.foot,pad.center));
+      if(delta<min) { best=pad;min=delta; }
+    }
+    return best;
+  }
   const mouseLocked = () => document.pointerLockElement===canvas;
   const dialogOpen=()=>document.querySelector("dialog[open]")!==null;
   async function enterFreeLook(event) {
@@ -280,14 +290,8 @@
     park:(data?.park?.district?.stops || []).map(([name,foot,yaw],i)=>
       [name,foot,yaw,[.14,.26,.03,-.07,.37,.57][i]||0]),
     hall:[
-      ["湖岸码头",[-3.40,-53.2,1.31],Math.PI],
-      ["宽阶下的穿行廊",[-8.0,-24.45,2.4],0],
-      ["北汀步桥",[2.2,29.5,1.17],-Math.PI/2],
-      ["悬楼誊录半层",[-5.84,-7.4,52.98],1.02],
-      ["朱亭转台",[-10.93,-17.85,15.75],1.12,.19],
-      ["莲盘回折",[13.85,-12.10,20.45],-3.00,.32],
-      ["西侧单檐亭",[-38.69,0,27.92],0,.38],
-      ["东侧双檐亭",[35.9,0,37.35],Math.PI,.18]
+      ...(data?.hall?.landmarks?.stops||[]),
+      ...(data?.hall?.receptionPads||[]).map(pad=>[pad.label,[...pad.center],-Math.PI/2,0])
     ],
     underwater:[
       ["外游潮闸",[0,-12.23,-28],-Math.PI/2],
@@ -835,8 +839,9 @@
       ctx.arc(px,py,4.5,0,Math.PI*2);
       ctx.fill();
     }
-    if (travelPad()) {
-      const [x,y]=project(travelPad().center);
+    const nearestPad=travelPad();
+    if (nearestPad) {
+      const [x,y]=project(nearestPad.center);
       ctx.fillStyle="#8de2cf";
       ctx.beginPath();
       ctx.moveTo(x,y-5);ctx.lineTo(x+5,y);ctx.lineTo(x,y+5);ctx.lineTo(x-5,y);
@@ -882,7 +887,7 @@
     insideStation=true;
     const choices=$("station-destinations");
     choices.replaceChildren();
-    $("station-location").textContent=`当前在${placeRoom()?.label || world().render.label}，请选择去处。`;
+    $("station-location").textContent=`当前在${station.label || placeRoom()?.label || world().render.label}，请选择去处。`;
     const captions={city:"城东幕墙楼内",park:"南侧入口",underwater:"水下接引厅",hall:"临水岸台"};
     for (const slug of station.destinations) {
       const room=slug==="city" ? cityRoom() : null;
